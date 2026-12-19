@@ -321,8 +321,10 @@ function _parseFormData<T extends Record<string, unknown>>(
 		}
 
 		if (info.types.includes('array') || info.types.includes('set')) {
-			// If no items, it could be a union containing the info
-			const items = property.items ?? (info.union?.length == 1 ? info.union[0] : undefined);
+			// A nullable array can define items on the non-null branch of a union.
+			const branch = info.union?.length == 1 ? info.union[0] : undefined;
+			// Keep the branch as a fallback for file sets without an items schema.
+			const items = property.items ?? branch?.items ?? branch;
 			if (!items || typeof items == 'boolean' || (Array.isArray(items) && items.length != 1)) {
 				throw new SchemaError(
 					'Arrays must have a single "items" property that defines its type.',

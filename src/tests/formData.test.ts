@@ -134,6 +134,16 @@ describe('union handling', () => {
 			expect(result.posted).toBe(true);
 		});
 
+		it('should parse single and repeated values for nullable arrays', () => {
+			const schema = zodToJSONSchema(z.object({ ids: z.array(z.number()).nullable() }));
+			const formData = new FormData();
+			formData.append('ids', '3');
+			expect(parseFormData(formData, schema).data?.ids).toEqual([3]);
+
+			formData.append('ids', '5');
+			expect(parseFormData(formData, schema).data?.ids).toEqual([3, 5]);
+		});
+
 		it('should handle nullable unions with empty strings', () => {
 			const schema = z.object({
 				name: z.string().nullable()

@@ -1347,6 +1347,35 @@ describe('Zod 4', () => {
 		expect(form.data).toEqual({ id: BigInt('123456789123456789') });
 	});
 
+	it('should validate nullable arrays posted as repeated fields', async () => {
+		const adapter = zod4(z4.object({ ids: z4.array(z4.number().positive()).nullable() }));
+		const data = new FormData();
+		expect((await superValidate(data, adapter)).data.ids).toBeNull();
+
+		data.append('ids', '3');
+		data.append('ids', '5');
+		const valid = await superValidate(data, adapter);
+		expect(valid.valid).toBe(true);
+		expect(valid.data.ids).toEqual([3, 5]);
+
+		data.append('ids', '-1');
+		const invalid = await superValidate(data, adapter);
+		expect(invalid.valid).toBe(false);
+		expect(invalid.data.ids).toEqual([3, 5, -1]);
+		expect(invalid.errors.ids?.[2]).toBeDefined();
+	});
+
+	it('should still accept files for nullable sets without an items schema', async () => {
+		const adapter = zod4(z4.object({ files: z4.set(z4.instanceof(File)).nullable() }));
+		const data = new FormData();
+		const file = new File(['hello'], 'demo.txt');
+		data.append('files', file);
+
+		const form = await superValidate(data, adapter, { allowFiles: true });
+		expect(form.valid).toBe(true);
+		expect(form.data.files?.has(file)).toBe(true);
+	});
+
 	it('should work with date and an array of objects', async () => {
 		const data = {
 			date: new Date('2023-10-01T00:00:00Z'),

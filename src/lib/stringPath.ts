@@ -1,6 +1,19 @@
 import type { AllKeys, IsAny, MergeUnion } from './utils.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Splits a form field path into its individual segments.
+ *
+ * Segments are separated by dots or brackets, and empty segments are
+ * removed, so array indices become plain string segments.
+ *
+ * @example
+ * ```ts
+ * splitPath('users[0].name'); // ['users', '0', 'name']
+ * splitPath('name'); // ['name']
+ * splitPath(''); // []
+ * ```
+ */
 export function splitPath(path: string) {
 	return path
 		.toString()

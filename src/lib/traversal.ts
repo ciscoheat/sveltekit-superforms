@@ -149,31 +149,37 @@ export function comparePaths(newObj: unknown, oldObj: unknown) {
 		return data instanceof Date || data instanceof Set || data instanceof File;
 	}
 
-	function checkPath(data: PathData, compareTo: object) {
-		const otherData = compareTo ? traversePath(compareTo, data.path) : undefined;
-		//console.log('Compare', data.path, data.value, 'to', otherData?.path, otherData?.value);
+	const parentPath: string[] = [];
 
-		function addDiff() {
-			//console.log('Diff', data.path);
-			diffPaths.set(data.path.join(' '), data.path);
-			return 'skip';
-		}
-
-		if (isBuiltin(data.value)) {
-			if (!isBuiltin(otherData?.value) || builtInDiff(data.value, otherData.value)) {
-				return addDiff();
+	// Traverse both objects together, looking up every path from the root is slow for large forms.
+	function compare(data: any, other: any) {
+		for (const key in data) {
+			// Prevent prototype injection
+			if (newObj && oldObj && (key === '__proto__' || key === 'prototype')) {
+				throw new Error("Cannot set an object's `__proto__` or `prototype` property");
 			}
-		}
 
-		if (data.isLeaf) {
-			if (!otherData || data.value !== otherData.value) {
-				addDiff();
+			const value = data[key];
+			const otherValue = other ? other[key] : undefined;
+			const isLeaf = value === null || typeof value !== 'object';
+
+			const isDiff = isLeaf
+				? !other || value !== otherValue
+				: isBuiltin(value) && (!isBuiltin(otherValue) || builtInDiff(value, otherValue));
+
+			if (isDiff) {
+				const path = [...parentPath, key];
+				diffPaths.set(path.join(' '), path);
+			} else if (!isLeaf) {
+				parentPath.push(key);
+				compare(value, otherValue);
+				parentPath.pop();
 			}
 		}
 	}
 
-	traversePaths(newObj as object, (data) => checkPath(data, oldObj as object));
-	traversePaths(oldObj as object, (data) => checkPath(data, newObj as object));
+	compare(newObj, oldObj);
+	compare(oldObj, newObj);
 
 	// Need to sort the list so the shortest paths comes first
 	const output = Array.from(diffPaths.values());

@@ -6,6 +6,7 @@ import { superValidate } from '#lib/superValidate.js';
 import { comparePaths, setPaths } from '#lib/traversal.js';
 import { zod } from '#lib/adapters/zod.js';
 import { fieldProxy } from '#lib/client/index.js';
+import { comparePathsReference } from './comparePaths.reference.js';
 
 const user = z.object({
 	id: z.number().int().positive(),
@@ -178,6 +179,92 @@ describe('Path comparisons', () => {
 
 		expect(comparePaths(obj1, obj2)).toStrictEqual([['images', '0']]);
 		expect(comparePaths(obj2, obj1)).toStrictEqual([['images', '0']]);
+	});
+
+	const file = new File(['123456'], 'test.txt');
+	const sameContent = new File(['123456'], 'test.txt');
+
+	test.each<[string, unknown, unknown, string[][]]>([
+		['equal dates', { a: new Date(1) }, { a: new Date(1) }, []],
+		['different dates', { a: new Date(1) }, { a: new Date(2) }, [['a']]],
+		['a date and a string', { a: new Date(1) }, { a: '1970-01-01' }, [['a']]],
+		['equal sets', { a: new Set([1, 2]) }, { a: new Set([2, 1]) }, []],
+		['different sets', { a: new Set([1, 2]) }, { a: new Set([1, 3]) }, [['a']]],
+		['the same file', { a: file }, { a: file }, []],
+		['different files', { a: file }, { a: sameContent }, [['a']]],
+		['maps, which are not compared', { a: new Map([[1, 1]]) }, { a: new Map([[1, 2]]) }, []],
+		['null and undefined', { a: null }, { a: undefined }, [['a']]],
+		['undefined and a missing key', { a: undefined }, {}, []],
+		['undefined inside a missing object', { a: { b: undefined } }, {}, [['a', 'b']]],
+		['undefined inside null', { a: { b: undefined } }, { a: null }, [['a'], ['a', 'b']]],
+		['a missing object', { a: { b: { c: 1 } } }, {}, [['a', 'b', 'c']]],
+		['a missing empty object', { a: {} }, {}, []],
+		['an object and a primitive', { a: { b: 1 } }, { a: 1 }, [['a'], ['a', 'b']]],
+		['an array and a string with equal items', { a: ['x'] }, { a: 'x' }, [['a']]],
+		['a removed array item', { a: [1, 2] }, { a: [1, 2, 3] }, [['a', '2']]],
+		['NaN', { a: NaN }, { a: NaN }, [['a']]],
+		['a missing root', { a: { b: 1 } }, undefined, [['a', 'b']]],
+		[
+			'shortest paths first',
+			{ a: { b: { c: 1 } }, d: { e: 1 }, f: 1 },
+			{},
+			[['f'], ['d', 'e'], ['a', 'b', 'c']]
+		]
+	])('Paths with %s', (_, obj1, obj2, expected) => {
+		expect(comparePaths(obj1, obj2)).toStrictEqual(expected);
+		expect(new Set(comparePaths(obj2, obj1))).toStrictEqual(new Set(expected));
+	});
+
+	test.each(['__proto__', 'prototype'])(
+		'Paths with a %s key should throw when both objects exist',
+		(key) => {
+			const obj = JSON.parse(`{ "a": { "${key}": 1 } }`);
+			expect(() => comparePaths(obj, {})).toThrow('Cannot set an object');
+			expect(() => comparePaths({}, obj)).toThrow('Cannot set an object');
+			expect(comparePaths(obj, undefined)).toStrictEqual([['a', key]]);
+		}
+	);
+
+	test('Paths with random objects should be the same as when looking up every path', () => {
+		// Fixed seed, so a failing test can be repeated
+		let seed = 1;
+		const random = (max: number) => {
+			seed = (seed * 48271) % 2147483647;
+			return seed % max;
+		};
+
+		// 'a b' has the same joined path as b inside a, the others are properties of strings, sets and files
+		const keys = ['a', 'b', 'a b', '0', 'size', 'length', 'name'];
+		// prettier-ignore
+		const values = [
+			0, 1, '', 'a', 'ab', true, false, null, undefined, NaN, 1n, () => 1, file, sameContent,
+			new Date(1), new Date(2), new Date(NaN), new Set(), new Set([1]), new Set([2]), new Map([[1, 1]])
+		];
+
+		const create = (depth: number): unknown => {
+			const type = depth ? random(3) : 0;
+			if (type == 0) return values[random(values.length)];
+			if (type == 1) return Array.from({ length: random(4) }, () => create(depth - 1));
+			return Object.fromEntries(
+				Array.from({ length: random(5) }, () => [keys[random(keys.length)], create(depth - 1)])
+			);
+		};
+
+		// Copy the object with some parts replaced, as when editing a form
+		const edit = (value: unknown, depth: number): unknown => {
+			if (random(8) == 0) return create(depth);
+			if (Array.isArray(value)) return value.map((item) => edit(item, depth - 1));
+			if (value?.constructor !== Object) return value;
+			return Object.fromEntries(
+				Object.entries(value).map(([key, item]) => [key, edit(item, depth - 1)])
+			);
+		};
+
+		for (let i = 0; i < 2000; i++) {
+			const obj1 = create(4);
+			const obj2 = i % 2 ? edit(obj1, 4) : create(4);
+			expect(comparePaths(obj1, obj2)).toStrictEqual(comparePathsReference(obj1, obj2));
+		}
 	});
 });
 

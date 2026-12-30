@@ -5,6 +5,12 @@ Headlines: Added, Changed, Deprecated, Removed, Fixed, Security
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Comparing form data for tainted detection is about twice as fast, which matters most for forms with thousands of values.
+
 ## [3.1.0] - 2026-10-29
 
 ### Added

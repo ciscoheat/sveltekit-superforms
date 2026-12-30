@@ -5,6 +5,12 @@ Headlines: Added, Changed, Deprecated, Removed, Fixed, Security
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Use SvelteKit 3.7's `enhance(submit)` attachment call when it is available, so Superforms no longer logs `enhance_action_deprecated` for every form. SvelteKit 2 and earlier Kit 3 keep the two-argument call. [#716](https://github.com/ciscoheat/sveltekit-superforms/issues/716)
+
 ## [3.1.0] - 2026-10-29
 
 ### Added

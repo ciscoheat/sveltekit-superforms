@@ -26,6 +26,7 @@ import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 import { SuperFormError, flattenErrors, mapErrors, updateErrors } from '#lib/errors.js';
 import { cancelFlash, shouldSyncFlash } from './flash.js';
 import { applyAction, deserialize, enhance as kitEnhance } from '$app/forms';
+import { bindKitEnhance } from './kitEnhanceForm.js';
 import { setCustomValidityForm, updateCustomValidity } from './customValidity.js';
 import { inputInfo } from './elements.js';
 import { Form as HtmlForm, scrollToFirstError } from './form.js';
@@ -1711,7 +1712,7 @@ export function superForm<
 
 		let currentRequest: AbortController | null;
 
-		const enhanced = kitEnhance(FormElement, async (submitParams) => {
+		const onKitSubmit: SubmitFunction = async (submitParams) => {
 			let customRequest:
 				| ((
 						input: Parameters<SubmitFunction>[0]
@@ -2171,7 +2172,13 @@ export function superForm<
 			}
 
 			return validationResponse;
-		});
+		};
+
+		const enhanced = bindKitEnhance(
+			kitEnhance as (form: HTMLFormElement, submit: SubmitFunction) => { destroy(): void },
+			FormElement,
+			onKitSubmit
+		);
 
 		return {
 			destroy: () => {
